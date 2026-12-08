@@ -1,6 +1,6 @@
 {
   "name": "@crescendolab/n8n-nodes-cresclab",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "n8n credentials from Crescendo Lab: NetSuite Token-Based Authentication and NetSuite OAuth 2.0 machine-to-machine credentials for the stock HTTP Request node.",
   "keywords": [
     "n8n-community-node-package",

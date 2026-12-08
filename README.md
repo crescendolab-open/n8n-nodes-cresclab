@@ -93,7 +93,7 @@ Use the stock **HTTP Request** node with Predefined Credential Type → **NetSui
 n8n stores the access token in the credential, hidden and redacted, together with its expiry and a fingerprint of the account, client ID, certificate ID, public key, algorithm and scopes.
 
 - A cached token is used only while it has more than two minutes left and the fingerprint matches. Otherwise the credential asks n8n for a new token before anything is sent, so rotating the key or changing scopes takes effect on the next request.
-- n8n's authentication retry never sends a request twice, whatever its method: after a timeout or an error response, the stock HTTP Request node would otherwise fetch a new token and replay the request, which could repeat a NetSuite write (RESTlet GET handlers can write too). The node's own **Retry On Fail** setting is separate and still resends; leave it off for writes.
+- n8n's authentication retry sends each request at most once, whatever its method: after a timeout or an error response, the stock HTTP Request node would otherwise fetch a new token and replay the request, which could repeat a NetSuite write (RESTlet GET handlers can write too). SuiteQL queries (`/services/rest/query/v1/suiteql`) are the exception, because they only read. The node's own **Retry On Fail** setting is separate and still resends; leave it off for writes.
 - The flip side: if NetSuite stops accepting a token before it expires (for example, the M2M mapping was revoked), requests fail with 401 until the token's hour is up. To get a new token sooner, recreate the credential.
 - With the HTTP Request node's **Never Error** response option, a 401 comes back as data and fetches no new token. Tokens are still renewed before they expire.
 

@@ -142,10 +142,13 @@ export class NetSuiteOAuth2M2mApi implements ICredentialType {
 	//   401-shaped error before anything goes out, which makes n8n mint and send once;
 	// - preAuthentication keeps a fresh token for the same settings (returns no token), so
 	//   a request that failed for another reason surfaces its own error;
-	// - `authenticate` never lets the same request out twice, whatever its method or the
-	//   token state: a timeout after a NetSuite write (or a RESTlet GET with side effects)
-	//   must not replay it. This covers n8n's authentication retry only, not the node's
-	//   own Retry On Fail setting, which builds the request again.
+	// - `authenticate` lets each request object out once, whatever its method or token:
+	//   the legacy path resends after any failure once a new token comes back, the newer
+	//   path after its retry status even with the same token, and a timeout after a
+	//   NetSuite write (or a RESTlet GET with side effects) must not replay it. SuiteQL
+	//   queries are the exception: they only read, so a resend is harmless and n8n can
+	//   report its own authentication error for them (the credential Test is one). This
+	//   covers n8n's authentication retry only, not the node's Retry On Fail setting.
 	preAuthentication = async function (
 		this: IHttpRequestHelper,
 		credentials: ICredentialDataDecryptedObject,
@@ -196,14 +199,9 @@ export class NetSuiteOAuth2M2mApi implements ICredentialType {
 		requestOptions: IHttpRequestOptions,
 	): Promise<IHttpRequestOptions> => {
 		const settings = readSettings(credentials);
-		assertNetSuiteDestination(resolveTargetUrl(requestOptions, LABEL), settings.accountId, LABEL);
+		const url = resolveTargetUrl(requestOptions, LABEL);
+		assertNetSuiteDestination(url, settings.accountId, LABEL);
 		assertCertificateChecked(requestOptions, LABEL);
-		if (sentOnce.has(requestOptions)) {
-			const method = (requestOptions.method ?? 'GET').toUpperCase();
-			throw new Error(
-				`${LABEL}: not resending this ${method} request. Its first attempt failed after it was sent and may have taken effect in NetSuite. Check NetSuite for the original operation and retry only once you know it did not.`,
-			);
-		}
 		const accessToken = freshToken(credentials, credentialFingerprint(settings));
 		if (accessToken === undefined) {
 			// Shaped as a 401 so both of n8n's request paths mint a token and send once.
@@ -212,6 +210,12 @@ export class NetSuiteOAuth2M2mApi implements ICredentialType {
 					`${LABEL}: the credential needs a new access token (none cached, about to expire, or minted for other settings)`,
 				),
 				{ response: { status: 401 } },
+			);
+		}
+		if (sentOnce.has(requestOptions) && !isSuiteQlQuery(url)) {
+			const method = (requestOptions.method ?? 'GET').toUpperCase();
+			throw new Error(
+				`${LABEL}: not resending this ${method} request. Its first attempt failed after it was sent and may have taken effect in NetSuite. Check NetSuite for the original operation and retry only once you know it did not.`,
 			);
 		}
 		keepCredentialsOnOrigin(requestOptions);
@@ -234,10 +238,14 @@ export class NetSuiteOAuth2M2mApi implements ICredentialType {
 
 /**
  * Request objects this credential has let through. n8n resends the same object after a
- * failure, so membership means "already sent once" for that one request; pagination
- * and other items get new objects.
+ * failure; pagination and other items get new objects.
  */
 const sentOnce = new WeakSet<object>();
+
+/** SuiteQL only runs SELECT statements, so resending a query cannot change NetSuite data. */
+function isSuiteQlQuery(url: URL): boolean {
+	return url.hostname.endsWith('.suitetalk.api.netsuite.com') && url.pathname === '/services/rest/query/v1/suiteql';
+}
 
 /** NetSuite documents a 60-minute access token. */
 const MAX_TOKEN_SECONDS = 3600;

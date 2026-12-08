@@ -272,28 +272,39 @@ describe('NetSuiteOAuth2M2mApi credential', () => {
 			).rejects.toThrow(/certificate/);
 		});
 
-		it('refuses to send the same request twice, whatever the token state', async () => {
-			// n8n resends the same options object after a failure (a timeout, a 500, a 401). A write
-			// may have reached NetSuite already, so a request this credential let through once is
-			// not let through again, even when the token was renewed in between.
-			const options: IHttpRequestOptions = { method: 'POST', url: `${host}/services/rest/record/v1/salesOrder` };
-			await credential.authenticate(cached, options);
-
-			const error = await caught(
-				credential.authenticate({ ...cached, accessToken: 'token-renewed', tokenExpiresAt: Date.now() + 3600_000 }, options),
-			);
-
-			expect(error.message).toMatch(/not resending/);
-			expect(error.response).toBeUndefined();
+		it('never sends a record request or a RESTlet call twice, with a renewed or the same token', async () => {
+			// n8n 2.49.8 resends the same options object after a failure: the legacy path (stock HTTP
+			// Request node) after ANY error once a new token comes back, the newer path after its
+			// retry status even with the same token. The first attempt may have taken effect.
+			const renewed = { ...cached, accessToken: 'token-renewed' };
+			for (const [method, url] of [
+				['POST', `${host}/services/rest/record/v1/salesOrder`],
+				['PATCH', `${host}/services/rest/record/v1/salesOrder/1`],
+				['GET', 'https://1234567-sb1.restlets.api.netsuite.com/app/site/hosting/restlet.nl?script=1'],
+			] as const) {
+				for (const second of [cached, renewed]) {
+					const options: IHttpRequestOptions = { method, url };
+					await credential.authenticate(cached, options);
+					const error = await caught(credential.authenticate(second, options));
+					expect(error.message).toMatch(new RegExp(`not resending this ${method} request`));
+					expect(error.response).toBeUndefined();
+				}
+			}
 		});
 
-		it('applies to reads too, since a RESTlet GET can change data, but not to a separate request object', async () => {
-			const read: IHttpRequestOptions = { method: 'GET', url: `${host}/services/rest/record/v1/customer/1` };
-			await credential.authenticate(cached, read);
-			await expect(credential.authenticate(cached, read)).rejects.toThrow(/not resending this GET request/);
-			const page: IHttpRequestOptions = { method: 'POST', url: `${host}/services/rest/query/v1/suiteql` };
-			await credential.authenticate(cached, page);
-			await expect(credential.authenticate(cached, { ...page })).resolves.toBeDefined();
+		it('lets n8n resend a SuiteQL query, which only reads, so NetSuite errors such as a 401 still show', async () => {
+			for (const second of [cached, { ...cached, accessToken: 'token-renewed' }]) {
+				const options: IHttpRequestOptions = { method: 'POST', baseURL: host, url: '/services/rest/query/v1/suiteql' };
+				await credential.authenticate(cached, options);
+				const again = await credential.authenticate(second, options);
+				expect(again.headers?.Authorization).toBe(`Bearer ${second.accessToken}`);
+			}
+		});
+
+		it('treats a separate request object as a new request', async () => {
+			const write: IHttpRequestOptions = { method: 'POST', url: `${host}/services/rest/record/v1/salesOrder` };
+			await credential.authenticate(cached, write);
+			await expect(credential.authenticate(cached, { ...write })).resolves.toBeDefined();
 		});
 
 		it('still sends a write once after asking n8n for a token before the first attempt', async () => {
