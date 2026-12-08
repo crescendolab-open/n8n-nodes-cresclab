@@ -120,6 +120,14 @@ describe('NetSuiteTbaApi credential', () => {
 		expect(result.headers?.Accept).toBe('application/json');
 	});
 
+	it('never lets the signed header follow a redirect to another origin', async () => {
+		const result = await credential.authenticate(credentials, {
+			url: `${host}/services/rest/x`,
+			sendCredentialsOnCrossOriginRedirect: true,
+		});
+		expect(result.sendCredentialsOnCrossOriginRedirect).toBe(false);
+	});
+
 	it('keeps authenticate as an own property so n8n reports it to the editor', () => {
 		// A prototype method went missing from n8n 2.49.8's editor metadata (observed), which
 		// hides the credential from HTTP Request's `has:authenticate` picker. A spread copy

@@ -4,13 +4,12 @@ import OAuth from 'oauth-1.0a';
 import { describe, expect, it } from 'vitest';
 
 import {
-	assertNetSuiteDestination,
 	buildAuthorizationHeader,
 	netsuiteRealm,
-	netsuiteRestHost,
 	resolveRequestUrl,
 	type TbaCredentials,
 } from '../src/netsuite/oauth1';
+import { assertNetSuiteDestination, netsuiteRestHost } from '../src/netsuite/url';
 
 // Fake fixtures only. Never put real account IDs or keys here.
 const credentials: TbaCredentials = {
@@ -184,7 +183,7 @@ describe('assertNetSuiteDestination', () => {
 		'https://1234567-SB1.restlets.api.netsuite.com/app/site/hosting/restlet.nl?script=1&deploy=1',
 		'https://1234567-sb1.suitetalk.api.netsuite.com:443/services/rest/x',
 	])('accepts the account REST and RESTlet hosts: %s', (href) => {
-		expect(() => assertNetSuiteDestination(new URL(href), '1234567_SB1')).not.toThrow();
+		expect(() => assertNetSuiteDestination(new URL(href), '1234567_SB1', 'NetSuite TBA')).not.toThrow();
 	});
 
 	it.each([
@@ -195,6 +194,6 @@ describe('assertNetSuiteDestination', () => {
 		['a non-default port', 'https://1234567-sb1.suitetalk.api.netsuite.com:8443/services/rest/x'],
 		['a look-alike host', 'https://1234567-sb1.suitetalk.api.netsuite.com.example.com/x'],
 	])('refuses %s', (_label, href) => {
-		expect(() => assertNetSuiteDestination(new URL(href), '1234567_SB1')).toThrow(/NetSuite TBA/);
+		expect(() => assertNetSuiteDestination(new URL(href), '1234567_SB1', 'NetSuite TBA')).toThrow(/NetSuite TBA/);
 	});
 });

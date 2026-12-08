@@ -1,11 +1,12 @@
 {
   "name": "@crescendolab/n8n-nodes-cresclab",
-  "version": "0.1.2",
-  "description": "n8n credentials from Crescendo Lab. Includes a NetSuite Token-Based Authentication credential for the stock HTTP Request node.",
+  "version": "0.2.0",
+  "description": "n8n credentials from Crescendo Lab: NetSuite Token-Based Authentication and NetSuite OAuth 2.0 machine-to-machine credentials for the stock HTTP Request node.",
   "keywords": [
     "n8n-community-node-package",
     "netsuite",
-    "oauth1"
+    "oauth1",
+    "oauth2"
   ],
   "license": "MIT",
   "homepage": "https://github.com/crescendolab-open/n8n-nodes-cresclab#readme",
@@ -36,7 +37,8 @@
   "n8n": {
     "n8nNodesApiVersion": 1,
     "credentials": [
-      "dist/credentials/NetSuiteTbaApi.credentials.js"
+      "dist/credentials/NetSuiteTbaApi.credentials.js",
+      "dist/credentials/NetSuiteOAuth2M2mApi.credentials.js"
     ],
     "nodes": []
   },
@@ -50,6 +52,7 @@
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
+    "jose": "6.2.19",
     "n8n-workflow": "^2.49.6",
     "oauth-1.0a": "^2.2.6",
     "oxlint": "^1.96.0",

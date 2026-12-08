@@ -6,7 +6,8 @@ import type {
 	INodeProperties,
 } from 'n8n-workflow';
 
-import { assertNetSuiteDestination, buildAuthorizationHeader, resolveRequestUrl } from '../netsuite/oauth1';
+import { buildAuthorizationHeader, resolveRequestUrl } from '../netsuite/oauth1';
+import { assertNetSuiteDestination, keepCredentialsOnOrigin, withAuthorization } from '../netsuite/url';
 
 /**
  * NetSuite Token-Based Authentication (OAuth 1.0a, HMAC-SHA256).
@@ -87,16 +88,14 @@ export class NetSuiteTbaApi implements ICredentialType {
 			tokenSecret: requireString(credentials, 'tokenSecret'),
 		};
 		const url = resolveRequestUrl(requestOptions);
-		assertNetSuiteDestination(url, tba.accountId);
+		assertNetSuiteDestination(url, tba.accountId, 'NetSuite TBA');
 		const authorization = buildAuthorizationHeader({
 			method: requestOptions.method ?? 'GET',
 			url,
 			credentials: tba,
 		});
-		const headers = Object.fromEntries(
-			Object.entries(requestOptions.headers ?? {}).filter(([key]) => key.toLowerCase() !== 'authorization'),
-		);
-		requestOptions.headers = { ...headers, Authorization: authorization };
+		keepCredentialsOnOrigin(requestOptions);
+		requestOptions.headers = withAuthorization(requestOptions.headers, authorization);
 		return requestOptions;
 	};
 
