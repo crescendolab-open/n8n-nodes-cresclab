@@ -1,6 +1,6 @@
 {
   "name": "@crescendolab/n8n-nodes-cresclab",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "n8n credentials from Crescendo Lab. Includes a NetSuite Token-Based Authentication credential for the stock HTTP Request node.",
   "keywords": [
     "n8n-community-node-package",
@@ -42,6 +42,11 @@
   },
   "peerDependencies": {
     "n8n-workflow": "*"
+  },
+  "peerDependenciesMeta": {
+    "n8n-workflow": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
