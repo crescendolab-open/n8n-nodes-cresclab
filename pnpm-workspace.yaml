@@ -1,0 +1,4 @@
+allowBuilds:
+  cpu-features: false
+  isolated-vm: false
+  ssh2: false
